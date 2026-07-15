@@ -1,0 +1,67 @@
+# ═══════════════════════════════════════════════════════════
+# render.yaml — Render.com Infrastructure as Code
+#
+# Bu dosyayı projenin kök dizinine koy.
+# Render dashboard'da "New → Blueprint" seçerek bu dosyayı
+# bağladığında tüm servisler otomatik oluşturulur.
+#
+# İçerik:
+#   - Web Service : Node.js backend + static frontend
+#   - Gizli değişkenler (MONGODB_URI, JWT_SECRET) dashboard'da
+#     elle girilmeli — bu dosyaya yazma.
+# ═══════════════════════════════════════════════════════════
+
+services:
+  - type: web
+    name: standoff2-matchmaking
+    runtime: node
+    region: frankfurt          # EU kullanıcıları için; değiştirilebilir
+    plan: free                 # Ücretsiz tier; production için "starter" öner
+
+    # ── Build ────────────────────────────────────────────
+    # Render önce bu komutu çalıştırır.
+    # 1. frontend bağımlılıklarını kurar
+    # 2. Vite production build alır  → frontend/dist oluşur
+    # 3. backend bağımlılıklarını kurar
+    buildCommand: |
+      npm install --prefix frontend &&
+      npm run build --prefix frontend &&
+      npm install --prefix backend --omit=dev
+
+    # ── Start ────────────────────────────────────────────
+    # Build bittikten sonra bu komut çalışır.
+    startCommand: node backend/src/server.js
+
+    # ── Health check ─────────────────────────────────────
+    # Render, servisin ayakta olup olmadığını bu endpoint'ten kontrol eder.
+    healthCheckPath: /health
+
+    # ── Ortam değişkenleri ────────────────────────────────
+    # sync: false → değer Render dashboard'da şifreli olarak saklanır.
+    # Buraya gerçek değerler YAZMA; sadece anahtar adlarını listele.
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      - key: PORT
+        value: "3000"
+
+      # MongoDB Atlas bağlantı string'i — dashboard'da gir
+      - key: MONGODB_URI
+        sync: false
+
+      # Güçlü rastgele string (en az 64 karakter) — dashboard'da gir
+      - key: JWT_SECRET
+        sync: false
+
+      # Render'ın otomatik atadığı public URL (örn. https://standoff2-mm.onrender.com)
+      # Socket.io CORS için gerekli
+      - key: ALLOWED_ORIGINS
+        fromService:
+          name: standoff2-matchmaking
+          type: web
+          property: host
+
+      # Accept phase timeout (opsiyonel, varsayılan 30s)
+      - key: ACCEPT_TIMEOUT_SEC
+        value: "30"
